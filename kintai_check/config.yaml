@@ -1,0 +1,75 @@
+# ============================================================
+# 月次勤怠チェック 設定ファイル
+#   OBPM Neo からエクスポートした CSV の列名が異なる場合は
+#   columns の右側（CSVの見出し名）を書き換えてください。
+# ============================================================
+
+members_file: members.csv        # チェック対象メンバー一覧（対象=1 のみチェック）
+
+# ---- 入力ファイル名（input/YYYY-MM/ に置く） ----
+files:
+  attendance: attendance.csv           # 勤怠（日次）
+  workload: workload.csv               # 工数（日次・作業別）
+  leave_requests: leave_requests.csv   # 休暇申請
+  holiday_work_requests: holiday_work_requests.csv  # 休日出勤申請
+  completion: completion.csv           # 勤怠・工数の完了チェック状況
+encoding: utf-8-sig                    # Excel保存のCSVなら cp932 に変更
+
+# ---- 列名マッピング（左: 内部名 / 右: CSVの見出し） ----
+columns:
+  attendance:
+    emp_id: 社員番号
+    date: 日付
+    start: 出勤時刻
+    end: 退勤時刻
+    work_hours: 実労働時間       # "7:30" / "7.5" どちらでも可
+    location: 勤務場所           # 在宅/出社 など
+    leave_type: 休暇区分         # 有休/午前半休/午後半休 など（空欄=なし）
+  workload:
+    emp_id: 社員番号
+    date: 日付
+    project: プロジェクトコード
+    task: 作業コード
+    hours: 工数
+  leave_requests:
+    emp_id: 社員番号
+    date: 取得日
+    leave_type: 休暇種別
+    status: 申請状態
+  holiday_work_requests:
+    emp_id: 社員番号
+    date: 対象日
+    status: 申請状態
+  completion:
+    emp_id: 社員番号
+    attendance_done: 勤怠完了
+    workload_done: 工数完了
+
+# ---- 判定ルール ----
+rules:
+  telework_limit_days: 8          # 在宅勤務の月上限（日）
+  # 勤務場所の値 → 在宅日数換算（半日在宅は0.5日）
+  telework_weights:
+    在宅: 1.0
+    在宅(終日): 1.0
+    在宅(午前): 0.5
+    在宅(午後): 0.5
+    午前在宅: 0.5
+    午後在宅: 0.5
+  # 休暇区分 → 休暇日数換算 と 必要な休暇工数(h)
+  leave_types:
+    有休:      {days: 1.0, hours: 8.0}
+    午前半休:  {days: 0.5, hours: 4.0}
+    午後半休:  {days: 0.5, hours: 4.0}
+    特別休暇:  {days: 1.0, hours: 8.0}
+    代休:      {days: 1.0, hours: 8.0}
+  leave_task_codes: [休暇]         # 休暇工数として扱う作業コード（またはプロジェクトコード）
+  approved_statuses: [承認済, 承認] # 「申請済み」とみなす申請状態
+  done_values: ["済", "完了", "1", "TRUE", "True", "○", "✓"]  # 完了チェック済とみなす値
+  diff_tolerance_hours: 0.0        # 勤怠と工数の許容差（h）
+
+# ---- 会社カレンダー ----
+calendar:
+  use_jp_public_holidays: true     # 祝日を休日扱い（jpholiday）
+  extra_holidays: []               # 会社休日 例: ["2026-12-29", "2026-12-30"]
+  extra_workdays: []               # 土日だが出勤日 例: ["2026-11-14"]
