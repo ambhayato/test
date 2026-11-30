@@ -28,7 +28,58 @@ pip install -r requirements.txt
 2. **列名**: OBPM Neo の CSV 見出しが `config.yaml` の `columns` と違う場合は右側を書き換え
 3. **会社カレンダー**: 年末年始などは `calendar.extra_holidays` に追加
 
-## 毎月の手順
+## 手元PCからの自動取得（fetch.py）
+
+OBPM Neo（https://pkan.sint.co.jp/）と申請システム（https://uq.sint.co.jp/）は SSO ログインのため、
+**手元 PC** で実行します。SSO ログインだけ開いたブラウザで行い、その後の検索と CSV 出力は自動です。
+
+### 初回セットアップ（Windows）
+
+```bat
+pip install -r requirements.txt
+```
+
+ブラウザは PC の Microsoft Edge を使います（`fetch_config.yaml` の `browser_channel`）。
+Playwright 用のブラウザを別途ダウンロードする必要はありません。
+
+### 画面操作の登録（初回・画面変更時）
+
+`fetch_config.yaml` の各画面の `TODO` を、実際の URL・セレクタに置き換えます。次のコマンドで記録用ブラウザが開くので、
+**対象月を入力 → 検索 → CSV出力** まで操作すると、Playwright Inspector にコードが表示されます。
+
+```bat
+python fetch.py --record https://pkan.sint.co.jp/
+python fetch.py --record https://uq.sint.co.jp/
+```
+
+表示されたコード（例: `page.get_by_role("button", name="CSV出力").click()`）を `fetch_config.yaml` に書き写します。
+
+| Inspector のコード | fetch_config.yaml |
+|---|---|
+| `page.goto("https://pkan.sint.co.jp/xxx")` | `- goto: https://pkan.sint.co.jp/xxx` |
+| `page.locator("#targetYm").fill("2026/11")` | `- fill: {selector: "#targetYm", value: "{yyyy}/{mm}"}` |
+| `page.get_by_role("button", name="検索").click()` | `- click: "role=button[name='検索']"` |
+| `page.get_by_text("CSV出力").click()` | `download: "text=CSV出力"` |
+
+月の部分は `{yyyy}` `{mm}` `{first}` `{last}` などに置き換えると毎月使い回せます。
+TODO が残っている画面はスキップされます（その画面だけ手動で CSV を置いても動きます）。
+
+### 毎月の実行
+
+```bat
+python fetch.py 2026-11 --check
+```
+
+または `月次チェック実行.bat` をダブルクリックします。
+
+1. ブラウザが開くので SSO ログイン（ログイン状態は `.browser_profile/` に保存され、次回は不要なことが多い）
+2. ターミナルで Enter → 5 画面の CSV を `input/2026-11/` に保存
+3. CSV 出力直前の画面を `input/2026-11/_screenshots/` に保存（エビデンス）
+4. そのまま `check.py` が実行され、結果が `output/` に出力されます
+
+取得ログは `input/2026-11/_fetch_log.json` に残ります（取得日時、元のファイル名、画面 URL、失敗理由）。失敗した画面は `*_ERROR.png` で状態を確認できます。
+
+## 毎月の手順（CSV を手動で置く場合）
 
 1. OBPM Neo から対象月の以下 5 ファイルを出力し、`input/YYYY-MM/` に置く
 
@@ -60,12 +111,12 @@ output/2026-11_20261201_093000/
 ├── 連絡文/<社員番号>_<氏名>.txt   … そのままメール/Teams で送れる修正依頼文
 └── evidence/
     ├── run_info.json              … 実行情報（JSON）
-    └── input_snapshot/            … チェック時点の入力 CSV のコピー
+    └── input_snapshot/            … チェック時点の入力 CSV・取得時の画面スクリーンショット・取得ログのコピー
 ```
 
 - 実行ごとに別フォルダが作られるので、修正後に再チェックすると「指摘 → 修正 → 再確認 OK」の履歴が残ります。
 - 入力ファイルは SHA-256 ハッシュを記録しているため、チェック後の差し替えを検知できます。
-- `input/` と `output/` は個人情報を含むため Git 管理外（`.gitignore`）です。社内の共有フォルダで保管してください。
+- `input/`、`output/`、`.browser_profile/`（ログイン情報）は個人情報を含むため Git 管理外（`.gitignore`）です。社内の共有フォルダで保管してください。
 
 ## サンプル
 

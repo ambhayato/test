@@ -1,0 +1,80 @@
+# ============================================================
+# OBPM Neo / 申請システム から CSV を取得する手順の設定
+#
+#   各画面の操作は「steps」に上から順に書きます。
+#   セレクタ（どのボタン・入力欄か）は、次のコマンドで画面を操作すると
+#   自動でコードが出てくるので、それを元に書き換えます（README 参照）:
+#       python fetch.py --record https://pkan.sint.co.jp/
+#
+#   値の中で使える置換文字:
+#     {yyyy} 年(2026)  {m} 月(11)  {mm} 月(11, 0埋め)  {yyyymm} 202611
+#     {first} 月初 2026/11/01   {last} 月末 2026/11/30
+#     {first_iso} 2026-11-01    {last_iso} 2026-11-30
+#
+#   steps で使える操作:
+#     - goto: URL                      画面を開く
+#     - click: セレクタ                クリック
+#     - fill: {selector: セレクタ, value: 値}    入力欄に入力
+#     - select: {selector: セレクタ, value: 値}  プルダウン選択
+#     - check: セレクタ                チェックボックスをON
+#     - wait: ミリ秒                   待つ
+#     - wait_for: セレクタ             表示されるまで待つ
+#
+#   TODO が残っている画面はスキップされます（後で手動で CSV を置いても可）。
+# ============================================================
+
+browser_channel: msedge      # msedge / chrome（PC にインストール済みのブラウザを使う）
+profile_dir: .browser_profile  # ログイン状態の保存先（SSO の再ログインを減らす）
+login_url: https://pkan.sint.co.jp/
+timeout_ms: 30000
+
+sources:
+  # ---------------- OBPM Neo（pkan） ----------------
+  attendance:                     # 勤怠（日次・全メンバー）
+    title: 勤怠一覧
+    save_as: attendance.csv
+    steps:
+      - goto: https://pkan.sint.co.jp/   # TODO 勤怠一覧画面のURL
+      - fill: {selector: "TODO 対象年月の入力欄", value: "{yyyy}/{mm}"}
+      - click: "TODO 検索ボタン"
+    download: "TODO CSV出力ボタン"
+
+  workload:                       # 工数（日次・作業別）
+    title: 工数一覧
+    save_as: workload.csv
+    steps:
+      - goto: https://pkan.sint.co.jp/   # TODO 工数一覧画面のURL
+      - fill: {selector: "TODO 期間(開始)", value: "{first}"}
+      - fill: {selector: "TODO 期間(終了)", value: "{last}"}
+      - click: "TODO 検索ボタン"
+    download: "TODO CSV出力ボタン"
+
+  completion:                     # 勤怠・工数の完了チェック状況
+    title: 完了状況一覧
+    save_as: completion.csv
+    steps:
+      - goto: https://pkan.sint.co.jp/   # TODO 完了状況が見える画面のURL
+      - fill: {selector: "TODO 対象年月", value: "{yyyy}/{mm}"}
+      - click: "TODO 検索ボタン"
+    download: "TODO CSV出力ボタン"
+
+  # ---------------- 申請システム（uq） ----------------
+  leave_requests:                 # 有給などの休暇申請
+    title: 休暇申請一覧
+    save_as: leave_requests.csv
+    steps:
+      - goto: https://uq.sint.co.jp/     # TODO 休暇申請一覧画面のURL
+      - fill: {selector: "TODO 取得日(開始)", value: "{first}"}
+      - fill: {selector: "TODO 取得日(終了)", value: "{last}"}
+      - click: "TODO 検索ボタン"
+    download: "TODO CSV出力ボタン"
+
+  holiday_work_requests:          # 休日出勤申請
+    title: 休日出勤申請一覧
+    save_as: holiday_work_requests.csv
+    steps:
+      - goto: https://uq.sint.co.jp/     # TODO 休日出勤申請一覧画面のURL
+      - fill: {selector: "TODO 対象日(開始)", value: "{first}"}
+      - fill: {selector: "TODO 対象日(終了)", value: "{last}"}
+      - click: "TODO 検索ボタン"
+    download: "TODO CSV出力ボタン"

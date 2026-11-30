@@ -92,7 +92,11 @@ def load_csv(path: Path, colmap: dict, encoding: str, required: bool = True) -> 
         if required:
             raise FileNotFoundError(f"入力ファイルがありません: {path}")
         return pd.DataFrame(columns=list(colmap))
-    df = pd.read_csv(path, dtype=str, encoding=encoding, keep_default_na=False)
+    try:
+        df = pd.read_csv(path, dtype=str, encoding=encoding, keep_default_na=False)
+    except UnicodeDecodeError:  # OBPM Neo 等の CSV は Shift_JIS の場合がある
+        df = pd.read_csv(path, dtype=str, encoding="cp932", keep_default_na=False)
+    df.columns = [c.strip() for c in df.columns]
     missing = [v for v in colmap.values() if v not in df.columns]
     if missing:
         raise ValueError(f"{path.name} に列がありません: {missing}（config.yaml の columns を確認）")
@@ -303,10 +307,12 @@ def write_outputs(month, input_dir, out_dir, cfg, summary, findings, ev, meta):
 
     # 入力ファイルのスナップショットとハッシュ（改ざん・差し替え検知用）
     manifest = []
-    for p in sorted(input_dir.glob("*")):
+    for p in sorted(input_dir.rglob("*")):  # fetch.py の画面スクリーンショット等も含める
         if p.is_file():
-            shutil.copy2(p, raw_dir / p.name)
-            manifest.append({"file": p.name, "sha256": sha256(p), "bytes": p.stat().st_size})
+            rel = p.relative_to(input_dir)
+            (raw_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(p, raw_dir / rel)
+            manifest.append({"file": str(rel), "sha256": sha256(p), "bytes": p.stat().st_size})
     shutil.copy2(BASE / cfg["members_file"], raw_dir / Path(cfg["members_file"]).name)
     manifest.append({"file": cfg["members_file"], "sha256": sha256(BASE / cfg["members_file"])})
     run_info = {
