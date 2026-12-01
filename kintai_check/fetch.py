@@ -66,14 +66,37 @@ def run_steps(page, steps, ph):
             raise ValueError(f"未対応の操作: {op}")
 
 
-def wait_login(page, login_url: str):
-    page.goto(login_url)
-    print("\n>>> 開いたブラウザで SSO ログインを完了し、トップ画面が表示されたら Enter を押してください")
-    print("    （すでにログイン済みならそのまま Enter）")
-    input()
+def is_logged_in(page, cfg: dict) -> bool:
+    """ログイン済み判定: 対象サイトのURLにいて、パスワード入力欄がなく、(設定があれば) 指定要素が見えている"""
+    from urllib.parse import urlparse
+    if urlparse(page.url).hostname != urlparse(cfg["login_url"]).hostname:
+        return False  # SSO（Microsoft 等）のログイン画面にリダイレクトされている
+    if page.locator("input[type=password]").count() > 0:
+        return False
+    sel = cfg.get("logged_in_selector")
+    return not sel or "TODO" in sel or page.locator(sel).count() > 0
 
 
-def fetch(month: str, cfg: dict, only: list[str] | None, headless: bool) -> Path:
+def wait_login(page, cfg: dict, auto: bool):
+    page.goto(cfg["login_url"])
+    if not auto:
+        print("\n>>> 開いたブラウザで SSO ログインを完了し、トップ画面が表示されたら Enter を押してください")
+        print("    （すでにログイン済みならそのまま Enter）")
+        input()
+        return
+    # 無人実行: ログイン済みならすぐ進む。切れていればブラウザを開いたまま待つ
+    limit = int(cfg.get("login_wait_minutes", 30)) * 60
+    for i in range(limit // 2):
+        page.wait_for_timeout(2000)
+        if is_logged_in(page, cfg):
+            print("ログイン済みを確認しました")
+            return
+        if i == 0:
+            print(f">>> SSO ログインが必要です。開いたブラウザでログインしてください（最大 {limit // 60} 分待ちます）")
+    raise SystemExit("ログインが確認できなかったため中止しました（次回手動で実行してください）")
+
+
+def fetch(month: str, cfg: dict, only: list[str] | None, headless: bool, auto: bool = False) -> Path:
     from playwright.sync_api import sync_playwright
 
     ph = placeholders(month)
@@ -90,7 +113,7 @@ def fetch(month: str, cfg: dict, only: list[str] | None, headless: bool) -> Path
         )
         ctx.set_default_timeout(cfg.get("timeout_ms", 30000))
         page = ctx.pages[0] if ctx.pages else ctx.new_page()
-        wait_login(page, cfg["login_url"])
+        wait_login(page, cfg, auto)
 
         for key, src in cfg["sources"].items():
             if only and key not in only:
@@ -142,6 +165,7 @@ def main():
     ap.add_argument("month", nargs="?", help="対象月 YYYY-MM（省略時は先月）")
     ap.add_argument("--check", action="store_true", help="取得後に check.py を実行")
     ap.add_argument("--only", nargs="+", help="取得する対象（attendance workload completion leave_requests holiday_work_requests）")
+    ap.add_argument("--auto", action="store_true", help="無人実行（Enter 待ちせず、ログイン済みを自動判定）")
     ap.add_argument("--headless", action="store_true", help="ブラウザを表示しない（ログイン済みの場合のみ）")
     ap.add_argument("--record", metavar="URL", help="操作を記録してセレクタを調べる")
     ap.add_argument("--config", default=str(BASE / "fetch_config.yaml"))
@@ -152,7 +176,7 @@ def main():
         record(args.record, cfg)
         return
     month = args.month or (dt.date.today().replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
-    out = fetch(month, cfg, args.only, args.headless)
+    out = fetch(month, cfg, args.only, args.headless, args.auto)
     print(f"保存先: {out}")
     if args.check:
         subprocess.run([sys.executable, str(BASE / "check.py"), month], check=False)

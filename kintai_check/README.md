@@ -79,6 +79,20 @@ python fetch.py 2026-11 --check
 
 取得ログは `input/2026-11/_fetch_log.json` に残ります（取得日時、元のファイル名、画面 URL、失敗理由）。失敗した画面は `*_ERROR.png` で状態を確認できます。
 
+### 無人実行・定期実行（任意）
+
+`--auto` を付けると Enter 待ちをせず、ログイン済みかどうかを自動で判定します。
+ログインが切れていればブラウザを開いたまま最大 30 分待ち、ログインすると続きを実行します（`fetch_config.yaml` の `login_wait_minutes`）。
+判定精度を上げるため、`logged_in_selector` にログイン後にだけ出る要素（ログアウトボタン等）を設定してください。
+
+```bat
+python fetch.py --auto --check      :: 対象月省略 = 先月
+auto_run.bat                        :: 上記を実行し logs\ にログを保存
+```
+
+手動で `--auto` が問題なく動くことを確認できたら、`register_schedule.bat` で Windows タスクスケジューラに登録できます（初期値: 毎月3日 9:00、PC ログオン中のみ実行）。
+解除は `schtasks /Delete /TN "月次勤怠チェック" /F`。
+
 ## 毎月の手順（CSV を手動で置く場合）
 
 1. OBPM Neo から対象月の以下 5 ファイルを出力し、`input/YYYY-MM/` に置く

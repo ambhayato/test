@@ -26,6 +26,9 @@
 browser_channel: msedge      # msedge / chrome（PC にインストール済みのブラウザを使う）
 profile_dir: .browser_profile  # ログイン状態の保存先（SSO の再ログインを減らす）
 login_url: https://pkan.sint.co.jp/
+# 無人実行（--auto）でログイン済みと判定する要素（例: ログアウトボタン、ユーザー名表示）
+logged_in_selector: "TODO ログイン後にだけ表示される要素"
+login_wait_minutes: 30         # 無人実行で SSO ログインを待つ最大時間
 timeout_ms: 30000
 
 sources:
