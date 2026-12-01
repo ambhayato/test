@@ -3,6 +3,30 @@
 OBPM Neo からエクスポートした CSV をもとに、メンバーの勤怠・工数・休暇申請・在宅勤務日数をチェックし、
 **指摘一覧・メンバー別連絡文・エビデンス** を出力します。
 
+## Claude Cowork で実行する（推奨）
+
+Cowork では Claude が手元のブラウザ（SSO ログイン済みの Chrome）を操作して CSV を出力し、チェックまで行います。
+画面のセレクタ設定（fetch_config.yaml）は不要です。
+
+### 初回セットアップ
+1. Claude デスクトップアプリで Cowork を開き、作業フォルダにこの **kintai_check フォルダ** を選択
+2. スキルを追加: 設定 → Capabilities（スキル）で `cowork_skill/kintai-check.zip` をアップロード
+3. Chrome に Claude in Chrome 拡張を入れ、pkan.sint.co.jp と uq.sint.co.jp に SSO ログインしておく
+4. `members.csv` に実際のメンバーを記載
+
+### 毎月の実行
+Cowork で「**11月の勤怠チェックをして**」と依頼します（月を省略すると先月）。
+
+- Claude が 5 画面で対象月を検索 → CSV 出力 → `input/YYYY-MM/` に保存 → `check.py` を実行 → 結果を報告
+- SSO ログインが切れていたらログインを依頼してくるので、ブラウザでログインしてください
+- 画面の操作方法は `site_notes.md` に Claude が書き足していきます（初回は画面を探しながら進めるので時間がかかります）
+- 参照と CSV 出力のみ行い、勤怠や申請の変更はしません
+
+定期実行したい場合は、Cowork のスケジュール済みタスクに「先月の勤怠チェックをして」を登録できます
+（PC と Claude アプリが起動している間に実行）。
+
+> `fetch.py`（Playwright）による取得は、Cowork を使わない場合の代替手段として残しています。
+
 ## チェック項目
 
 | ID | 項目 | 判定内容 |
