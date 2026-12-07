@@ -121,10 +121,14 @@ async function loadCardKeys() {
 async function populateCardKeySelects() {
   const cardKeys = await api('/api/card-keys');
 
+  const currentLoanSelection = loanCardKeySelect.value;
   loanCardKeySelect.innerHTML = cardKeys
     .filter((k) => k.status === '在庫')
     .map((k) => `<option value="${k.id}">${escapeHtml(k.name)}</option>`)
     .join('') || '<option value="">貸出可能なカードキーがありません</option>';
+  if (currentLoanSelection) {
+    loanCardKeySelect.value = currentLoanSelection;
+  }
 
   const currentHistorySelection = historyCardKeySelect.value;
   historyCardKeySelect.innerHTML = cardKeys

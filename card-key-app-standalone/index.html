@@ -836,10 +836,14 @@ function renderDashboard() {
 function populateSelectsAndDatalist() {
   const cardKeys = state.cardKeys.map(cardKeyWithStatus);
 
+  const currentLoanSelection = loanCardKeySelect.value;
   loanCardKeySelect.innerHTML = cardKeys
     .filter((k) => k.status === '在庫')
     .map((k) => `<option value="${k.id}">${escapeHtml(k.name)}</option>`)
     .join('') || '<option value="">貸出可能なカードキーがありません</option>';
+  if (currentLoanSelection) {
+    loanCardKeySelect.value = currentLoanSelection;
+  }
 
   const currentHistorySelection = historyCardKeySelect.value;
   historyCardKeySelect.innerHTML = cardKeys
