@@ -8,6 +8,7 @@ const userDatalist = document.getElementById('user-datalist');
 const loanUseDateInput = document.getElementById('loan-use-date');
 const loanDueDateInput = document.getElementById('loan-due-date');
 const loanMessage = document.getElementById('loan-message');
+const dashboardMessage = document.getElementById('dashboard-message');
 const historyCardKeySelect = document.getElementById('history-card-key');
 const historyBody = document.getElementById('history-body');
 const userForm = document.getElementById('user-form');
@@ -43,13 +44,26 @@ function switchView(viewName) {
   navItems.forEach((item) => item.classList.toggle('active', item.dataset.view === viewName));
 }
 
+let dashboardMessageTimer = null;
+function showDashboardMessage(text) {
+  dashboardMessage.textContent = text;
+  clearTimeout(dashboardMessageTimer);
+  dashboardMessageTimer = setTimeout(() => {
+    dashboardMessage.textContent = '';
+  }, 5000);
+}
+
 function goToLoanForm(cardKeyId) {
   switchView('loan');
   loanCardKeySelect.value = String(cardKeyId);
 }
 
 navItems.forEach((item) => {
-  item.addEventListener('click', () => switchView(item.dataset.view));
+  item.addEventListener('click', () => {
+    clearTimeout(dashboardMessageTimer);
+    dashboardMessage.textContent = '';
+    switchView(item.dataset.view);
+  });
 });
 
 function renderCardKeys(cardKeys) {
@@ -157,6 +171,7 @@ async function loadHistory() {
 }
 
 async function returnLoan(loanId) {
+  if (!confirm('返却しますか？')) return;
   try {
     await api(`/api/loans/${loanId}/return`, {
       method: 'PUT',
@@ -232,11 +247,11 @@ loanForm.addEventListener('submit', async (e) => {
         dueDate: loanDueDateInput.value,
       }),
     });
-    loanMessage.textContent = '貸出登録しました';
-    loanMessage.classList.add('success');
     loanForm.reset();
     loanUseDateInput.value = todayStr();
     await refreshAll();
+    switchView('dashboard');
+    showDashboardMessage('貸出登録しました');
   } catch (err) {
     loanMessage.textContent = err.message;
     loanMessage.classList.add('error');

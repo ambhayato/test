@@ -431,6 +431,7 @@ button:hover {
   <main class="content">
     <section id="view-dashboard" class="view panel">
       <h2>カードキー一覧</h2>
+      <p id="dashboard-message" class="message success"></p>
       <div id="card-key-grid" class="card-grid"></div>
     </section>
 
@@ -726,8 +727,19 @@ function switchView(viewName) {
   navItems.forEach((item) => item.classList.toggle('active', item.dataset.view === viewName));
 }
 
+let dashboardMessageTimer = null;
+function showDashboardMessage(text) {
+  dashboardMessage.textContent = text;
+  clearTimeout(dashboardMessageTimer);
+  dashboardMessageTimer = setTimeout(() => {
+    dashboardMessage.textContent = '';
+  }, 5000);
+}
+
 navItems.forEach((item) => {
   item.addEventListener('click', async () => {
+    clearTimeout(dashboardMessageTimer);
+    dashboardMessage.textContent = '';
     await reloadAndRender();
     switchView(item.dataset.view);
   });
@@ -748,6 +760,7 @@ const userDatalist = document.getElementById('user-datalist');
 const loanUseDateInput = document.getElementById('loan-use-date');
 const loanDueDateInput = document.getElementById('loan-due-date');
 const loanMessage = document.getElementById('loan-message');
+const dashboardMessage = document.getElementById('dashboard-message');
 const historyCardKeySelect = document.getElementById('history-card-key');
 const historyBody = document.getElementById('history-body');
 const userForm = document.getElementById('user-form');
@@ -900,6 +913,7 @@ function renderAll() {
 // ---- Mutations ----
 
 async function returnLoan(loanId) {
+  if (!confirm('返却しますか？')) return;
   await reloadAndRender();
   const loan = state.loans.find((l) => l.id === loanId);
   if (!loan) {
@@ -970,11 +984,11 @@ loanForm.addEventListener('submit', async (e) => {
   });
   await writeFile();
 
-  loanMessage.textContent = '貸出登録しました';
-  loanMessage.classList.add('success');
   loanForm.reset();
   loanUseDateInput.value = todayStr();
   renderAll();
+  switchView('dashboard');
+  showDashboardMessage('貸出登録しました');
 });
 
 userForm.addEventListener('submit', async (e) => {
