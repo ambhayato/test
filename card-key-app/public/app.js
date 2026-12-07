@@ -2,9 +2,11 @@ const navItems = document.querySelectorAll('.nav-item');
 const views = document.querySelectorAll('.view');
 const cardKeyGrid = document.getElementById('card-key-grid');
 const loanForm = document.getElementById('loan-form');
+const loanLoginNotice = document.getElementById('loan-login-notice');
 const loanCardKeySelect = document.getElementById('loan-card-key');
-const loanUserInput = document.getElementById('loan-user');
-const userDatalist = document.getElementById('user-datalist');
+const loanProxyCheckbox = document.getElementById('loan-proxy-checkbox');
+const loanUserFixed = document.getElementById('loan-user-fixed');
+const loanUserSelect = document.getElementById('loan-user-select');
 const loanUseDateInput = document.getElementById('loan-use-date');
 const loanDueDateInput = document.getElementById('loan-due-date');
 const loanMessage = document.getElementById('loan-message');
@@ -12,9 +14,16 @@ const dashboardMessage = document.getElementById('dashboard-message');
 const historyCardKeySelect = document.getElementById('history-card-key');
 const historyBody = document.getElementById('history-body');
 const userForm = document.getElementById('user-form');
+const userCodeInput = document.getElementById('user-code-input');
 const userNameInput = document.getElementById('user-name-input');
+const userDepartmentInput = document.getElementById('user-department-input');
 const userMessage = document.getElementById('user-message');
 const userListEl = document.getElementById('user-list');
+const loginStatusEl = document.getElementById('login-status');
+
+const LOGIN_STORAGE_KEY = 'cardKeyApp.loggedInCode';
+let currentUser = null;
+let allUsers = [];
 
 function todayStr() {
   return new Date().toISOString().slice(0, 10);
@@ -66,6 +75,81 @@ navItems.forEach((item) => {
   });
 });
 
+// ---- Login (required only for registering/returning a loan) ----
+
+function renderLoginStatus() {
+  if (currentUser) {
+    loginStatusEl.innerHTML = `
+      <span>ログイン中: <strong>${escapeHtml(currentUser.code)} ${escapeHtml(currentUser.name)}</strong></span>
+      <button id="logout-btn" class="ghost">ログアウト</button>
+    `;
+    document.getElementById('logout-btn').addEventListener('click', logout);
+  } else {
+    loginStatusEl.innerHTML = `
+      <form id="header-login-form" class="header-login-form">
+        <input id="header-login-code" type="text" placeholder="社員コード" autocomplete="off" />
+        <button type="submit">ログイン</button>
+      </form>
+      <span id="header-login-message" class="message error"></span>
+    `;
+    document.getElementById('header-login-form').addEventListener('submit', handleLoginSubmit);
+  }
+}
+
+async function handleLoginSubmit(e) {
+  e.preventDefault();
+  const codeInput = document.getElementById('header-login-code');
+  const messageEl = document.getElementById('header-login-message');
+  const code = codeInput.value.trim();
+  if (!code) return;
+
+  const user = allUsers.find((u) => u.code === code);
+  if (!user) {
+    messageEl.textContent = '登録されていない社員コードです';
+    return;
+  }
+
+  currentUser = user;
+  localStorage.setItem(LOGIN_STORAGE_KEY, code);
+  renderLoginStatus();
+  updateLoanViewAccess();
+  await loadCardKeys();
+  await loadHistory();
+}
+
+function logout() {
+  currentUser = null;
+  localStorage.removeItem(LOGIN_STORAGE_KEY);
+  renderLoginStatus();
+  updateLoanViewAccess();
+  loadCardKeys();
+  loadHistory();
+}
+
+function restoreLoginFromStorage() {
+  const savedCode = localStorage.getItem(LOGIN_STORAGE_KEY);
+  if (!savedCode) return;
+  const user = allUsers.find((u) => u.code === savedCode);
+  if (user) {
+    currentUser = user;
+  } else {
+    localStorage.removeItem(LOGIN_STORAGE_KEY);
+  }
+}
+
+function updateLoanViewAccess() {
+  if (currentUser) {
+    loanLoginNotice.style.display = 'none';
+    loanForm.style.display = '';
+    updateLoanUserFieldVisibility();
+  } else {
+    loanLoginNotice.style.display = '';
+    loanForm.style.display = 'none';
+  }
+}
+
+// ---- Dashboard ----
+
 function renderCardKeys(cardKeys) {
   cardKeyGrid.innerHTML = '';
   cardKeys.forEach((k) => {
@@ -101,7 +185,13 @@ function renderCardKeys(cardKeys) {
     if (k.currentLoan) {
       btn.className = 'secondary';
       btn.textContent = '返却する';
-      btn.addEventListener('click', () => returnLoan(k.currentLoan.id));
+      const isOwner = currentUser && (!k.currentLoan.userCode || k.currentLoan.userCode === currentUser.code);
+      if (isOwner) {
+        btn.addEventListener('click', () => returnLoan(k.currentLoan.id));
+      } else {
+        btn.disabled = true;
+        btn.title = currentUser ? '本人のみ返却できます' : 'ログインしてください';
+      }
     } else {
       btn.textContent = '貸出登録へ';
       btn.addEventListener('click', () => goToLoanForm(k.id));
@@ -118,6 +208,28 @@ async function loadCardKeys() {
   return cardKeys;
 }
 
+// ---- Loan form ----
+
+function populateLoanUserSelect() {
+  loanUserSelect.innerHTML = allUsers
+    .map((u) => `<option value="${escapeHtml(u.code)}">${escapeHtml(u.name)}(${escapeHtml(u.code)})</option>`)
+    .join('');
+}
+
+function updateLoanUserFieldVisibility() {
+  if (!currentUser) return;
+  if (loanProxyCheckbox.checked) {
+    loanUserFixed.style.display = 'none';
+    loanUserSelect.style.display = '';
+  } else {
+    loanUserFixed.style.display = '';
+    loanUserSelect.style.display = 'none';
+    loanUserFixed.value = `${currentUser.name}(${currentUser.code})`;
+  }
+}
+
+loanProxyCheckbox.addEventListener('change', updateLoanUserFieldVisibility);
+
 async function populateCardKeySelects() {
   const cardKeys = await api('/api/card-keys');
 
@@ -126,7 +238,7 @@ async function populateCardKeySelects() {
     .filter((k) => k.status === '在庫')
     .map((k) => `<option value="${k.id}">${escapeHtml(k.name)}</option>`)
     .join('') || '<option value="">貸出可能なカードキーがありません</option>';
-  if (currentLoanSelection) {
+  if (Array.from(loanCardKeySelect.options).some((o) => o.value === currentLoanSelection)) {
     loanCardKeySelect.value = currentLoanSelection;
   }
 
@@ -134,10 +246,12 @@ async function populateCardKeySelects() {
   historyCardKeySelect.innerHTML = cardKeys
     .map((k) => `<option value="${k.id}">${escapeHtml(k.name)}</option>`)
     .join('');
-  if (currentHistorySelection) {
+  if (Array.from(historyCardKeySelect.options).some((o) => o.value === currentHistorySelection)) {
     historyCardKeySelect.value = currentHistorySelection;
   }
 }
+
+// ---- History ----
 
 async function loadHistory() {
   const id = historyCardKeySelect.value;
@@ -165,9 +279,15 @@ async function loadHistory() {
       <td></td>
     `;
     if (!loan.returnDate) {
+      const isOwner = currentUser && (!loan.userCode || loan.userCode === currentUser.code);
       const btn = document.createElement('button');
       btn.textContent = '返却する';
-      btn.addEventListener('click', () => returnLoan(loan.id));
+      if (isOwner) {
+        btn.addEventListener('click', () => returnLoan(loan.id));
+      } else {
+        btn.disabled = true;
+        btn.title = currentUser ? '本人のみ返却できます' : 'ログインしてください';
+      }
       tr.lastElementChild.appendChild(btn);
     }
     historyBody.appendChild(tr);
@@ -175,11 +295,12 @@ async function loadHistory() {
 }
 
 async function returnLoan(loanId) {
+  if (!currentUser) return;
   if (!confirm('返却しますか？')) return;
   try {
     await api(`/api/loans/${loanId}/return`, {
       method: 'PUT',
-      body: JSON.stringify({ returnDate: todayStr() }),
+      body: JSON.stringify({ returnDate: todayStr(), requesterCode: currentUser.code }),
     });
     await refreshAll();
     switchView('dashboard');
@@ -188,33 +309,41 @@ async function returnLoan(loanId) {
   }
 }
 
-async function loadUsers() {
-  const users = await api('/api/users');
+// ---- User master ----
 
-  userDatalist.innerHTML = users
-    .map((u) => `<option value="${escapeHtml(u.name)}"></option>`)
-    .join('');
+async function loadUsers() {
+  allUsers = await api('/api/users');
+  populateLoanUserSelect();
+  restoreLoginFromStorage();
 
   userListEl.innerHTML = '';
-  if (users.length === 0) {
-    userListEl.innerHTML = '<li class="user-list-empty">登録されている利用者はいません</li>';
+  if (allUsers.length === 0) {
+    userListEl.innerHTML = '<tr><td colspan="4" class="user-list-empty">登録されている利用者はいません</td></tr>';
     return;
   }
-  users.forEach((u) => {
-    const li = document.createElement('li');
-    li.innerHTML = `<span>${escapeHtml(u.name)}</span>`;
+  allUsers.forEach((u) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${escapeHtml(u.code)}</td>
+      <td>${escapeHtml(u.name)}</td>
+      <td>${escapeHtml(u.department)}</td>
+      <td></td>
+    `;
     const btn = document.createElement('button');
     btn.className = 'secondary';
     btn.textContent = '削除';
-    btn.addEventListener('click', () => deleteUser(u.id));
-    li.appendChild(btn);
-    userListEl.appendChild(li);
+    btn.addEventListener('click', () => deleteUser(u.code));
+    tr.lastElementChild.appendChild(btn);
+    userListEl.appendChild(tr);
   });
 }
 
-async function deleteUser(id) {
+async function deleteUser(code) {
   try {
-    await api(`/api/users/${id}`, { method: 'DELETE' });
+    await api(`/api/users/${encodeURIComponent(code)}`, { method: 'DELETE' });
+    if (currentUser && currentUser.code === code) {
+      logout();
+    }
     await loadUsers();
   } catch (err) {
     alert(err.message);
@@ -222,10 +351,12 @@ async function deleteUser(id) {
 }
 
 async function refreshAll() {
+  await loadUsers();
+  renderLoginStatus();
+  updateLoanViewAccess();
   await loadCardKeys();
   await populateCardKeySelects();
   await loadHistory();
-  await loadUsers();
 }
 
 historyCardKeySelect.addEventListener('change', loadHistory);
@@ -235,9 +366,18 @@ loanForm.addEventListener('submit', async (e) => {
   loanMessage.textContent = '';
   loanMessage.className = 'message';
 
+  if (!currentUser) return;
+
   const cardKeyId = loanCardKeySelect.value;
   if (!cardKeyId) {
     loanMessage.textContent = '貸出可能なカードキーがありません';
+    loanMessage.classList.add('error');
+    return;
+  }
+
+  const userCode = loanProxyCheckbox.checked ? loanUserSelect.value : currentUser.code;
+  if (!userCode) {
+    loanMessage.textContent = '代理登録する利用者を選択してください';
     loanMessage.classList.add('error');
     return;
   }
@@ -246,12 +386,13 @@ loanForm.addEventListener('submit', async (e) => {
     await api(`/api/card-keys/${cardKeyId}/loans`, {
       method: 'POST',
       body: JSON.stringify({
-        user: loanUserInput.value,
+        userCode,
         useDate: loanUseDateInput.value,
         dueDate: loanDueDateInput.value,
       }),
     });
     loanForm.reset();
+    loanProxyCheckbox.checked = false;
     loanUseDateInput.value = todayStr();
     await refreshAll();
     switchView('dashboard');
@@ -270,7 +411,11 @@ userForm.addEventListener('submit', async (e) => {
   try {
     await api('/api/users', {
       method: 'POST',
-      body: JSON.stringify({ name: userNameInput.value }),
+      body: JSON.stringify({
+        code: userCodeInput.value,
+        name: userNameInput.value,
+        department: userDepartmentInput.value,
+      }),
     });
     userForm.reset();
     await loadUsers();

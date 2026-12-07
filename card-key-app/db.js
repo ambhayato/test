@@ -15,7 +15,6 @@ function defaultData() {
     loans: [],
     nextLoanId: 1,
     users: [],
-    nextUserId: 1,
   };
 }
 
@@ -28,7 +27,6 @@ function load() {
   const raw = fs.readFileSync(DB_PATH, 'utf-8');
   const data = JSON.parse(raw);
   if (!data.users) data.users = [];
-  if (!data.nextUserId) data.nextUserId = 1;
   return data;
 }
 

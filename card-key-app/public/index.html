@@ -10,9 +10,10 @@
 <body>
 <header>
   <h1>カードキー管理</h1>
+  <div id="login-status"></div>
 </header>
 
-<div class="app-layout">
+<div id="app-layout" class="app-layout">
   <nav class="sidebar">
     <button class="nav-item" data-view="dashboard">カードキー一覧</button>
     <button class="nav-item" data-view="users">利用者マスタ管理</button>
@@ -31,26 +32,49 @@
       <h2>利用者マスタ管理</h2>
       <form id="user-form" class="inline-form">
         <label>
-          利用者名
+          社員コード
+          <input id="user-code-input" type="text" required placeholder="例: E001" />
+        </label>
+        <label>
+          氏名
           <input id="user-name-input" type="text" required placeholder="氏名" />
+        </label>
+        <label>
+          所属部門
+          <input id="user-department-input" type="text" required placeholder="例: 総務部" />
         </label>
         <button type="submit">追加</button>
       </form>
       <p id="user-message" class="message"></p>
-      <ul id="user-list" class="user-list"></ul>
+      <table class="user-table">
+        <thead>
+          <tr>
+            <th>社員コード</th>
+            <th>氏名</th>
+            <th>所属部門</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="user-list"></tbody>
+      </table>
     </section>
 
     <section id="view-loan" class="view panel">
       <h2>貸出登録</h2>
+      <p id="loan-login-notice" class="message error">貸出登録にはログインが必要です。画面上部の「社員コード」からログインしてください。</p>
       <form id="loan-form" class="inline-form">
         <label>
           カードキー
           <select id="loan-card-key" required></select>
         </label>
+        <label class="proxy-label">
+          <input id="loan-proxy-checkbox" type="checkbox" />
+          代理
+        </label>
         <label>
           利用者
-          <input id="loan-user" type="text" required placeholder="選択または入力" list="user-datalist" autocomplete="off" />
-          <datalist id="user-datalist"></datalist>
+          <input id="loan-user-fixed" type="text" disabled />
+          <select id="loan-user-select" style="display: none;" required></select>
         </label>
         <label>
           利用日

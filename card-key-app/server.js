@@ -13,12 +13,16 @@ function findCardKey(data, id) {
   return data.cardKeys.find((k) => k.id === id);
 }
 
+function findUser(data, code) {
+  return data.users.find((u) => u.code === code);
+}
+
 function currentLoanFor(data, cardKeyId) {
   return data.loans.find((l) => l.cardKeyId === cardKeyId && !l.returnDate) || null;
 }
 
-function currentLoanForUser(data, user) {
-  return data.loans.find((l) => !l.returnDate && l.user === user) || null;
+function currentLoanForUser(data, userCode) {
+  return data.loans.find((l) => !l.returnDate && l.userCode === userCode) || null;
 }
 
 function cardKeyWithStatus(data, cardKey) {
@@ -50,10 +54,10 @@ app.get('/api/card-keys/:id/history', (req, res) => {
 
 app.post('/api/card-keys/:id/loans', (req, res) => {
   const id = Number(req.params.id);
-  const { user, useDate, dueDate } = req.body || {};
+  const { userCode, useDate, dueDate } = req.body || {};
 
-  if (!user || !String(user).trim()) {
-    return res.status(400).json({ error: '利用者を入力してください' });
+  if (!userCode || !String(userCode).trim()) {
+    return res.status(400).json({ error: '利用者を指定してください' });
   }
   if (!DATE_RE.test(useDate)) {
     return res.status(400).json({ error: '利用日の形式が正しくありません' });
@@ -72,18 +76,24 @@ app.post('/api/card-keys/:id/loans', (req, res) => {
     return res.status(409).json({ error: 'このカードキーは現在貸出中です' });
   }
 
-  const trimmedUser = String(user).trim();
-  const existingLoan = currentLoanForUser(data, trimmedUser);
+  const trimmedCode = String(userCode).trim();
+  const user = findUser(data, trimmedCode);
+  if (!user) {
+    return res.status(400).json({ error: '指定した社員コードの利用者が見つかりません' });
+  }
+
+  const existingLoan = currentLoanForUser(data, trimmedCode);
   if (existingLoan) {
     return res.status(409).json({
-      error: `${trimmedUser}さんは既に${cardKeyName(existingLoan.cardKeyId)}を借りています`,
+      error: `${user.name}さんは既に${cardKeyName(existingLoan.cardKeyId)}を借りています`,
     });
   }
 
   const loan = {
     id: data.nextLoanId++,
     cardKeyId: id,
-    user: trimmedUser,
+    userCode: user.code,
+    user: user.name,
     useDate,
     dueDate,
     returnDate: null,
@@ -95,7 +105,7 @@ app.post('/api/card-keys/:id/loans', (req, res) => {
 
 app.put('/api/loans/:id/return', (req, res) => {
   const id = Number(req.params.id);
-  const { returnDate } = req.body || {};
+  const { returnDate, requesterCode } = req.body || {};
 
   if (!DATE_RE.test(returnDate)) {
     return res.status(400).json({ error: '返却日の形式が正しくありません' });
@@ -105,6 +115,9 @@ app.put('/api/loans/:id/return', (req, res) => {
   const loan = data.loans.find((l) => l.id === id);
   if (!loan) return res.status(404).json({ error: '貸出記録が見つかりません' });
   if (loan.returnDate) return res.status(409).json({ error: 'すでに返却済みです' });
+  if (loan.userCode && loan.userCode !== requesterCode) {
+    return res.status(403).json({ error: '本人以外は返却できません' });
+  }
   if (returnDate < loan.useDate) {
     return res.status(400).json({ error: '返却日は利用日より後の日付にしてください' });
   }
@@ -120,27 +133,30 @@ app.get('/api/users', (req, res) => {
 });
 
 app.post('/api/users', (req, res) => {
-  const { name } = req.body || {};
-  const trimmed = String(name || '').trim();
-  if (!trimmed) {
-    return res.status(400).json({ error: '利用者名を入力してください' });
-  }
+  const { code, name, department } = req.body || {};
+  const trimmedCode = String(code || '').trim();
+  const trimmedName = String(name || '').trim();
+  const trimmedDepartment = String(department || '').trim();
+
+  if (!trimmedCode) return res.status(400).json({ error: '社員コードを入力してください' });
+  if (!trimmedName) return res.status(400).json({ error: '氏名を入力してください' });
+  if (!trimmedDepartment) return res.status(400).json({ error: '所属部門を入力してください' });
 
   const data = load();
-  if (data.users.some((u) => u.name === trimmed)) {
-    return res.status(409).json({ error: 'この利用者はすでに登録されています' });
+  if (data.users.some((u) => u.code === trimmedCode)) {
+    return res.status(409).json({ error: 'この社員コードはすでに登録されています' });
   }
 
-  const user = { id: data.nextUserId++, name: trimmed };
+  const user = { code: trimmedCode, name: trimmedName, department: trimmedDepartment };
   data.users.push(user);
   save(data);
   res.status(201).json(user);
 });
 
-app.delete('/api/users/:id', (req, res) => {
-  const id = Number(req.params.id);
+app.delete('/api/users/:code', (req, res) => {
+  const code = req.params.code;
   const data = load();
-  const index = data.users.findIndex((u) => u.id === id);
+  const index = data.users.findIndex((u) => u.code === code);
   if (index === -1) return res.status(404).json({ error: '利用者が見つかりません' });
 
   data.users.splice(index, 1);

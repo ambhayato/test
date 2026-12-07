@@ -26,11 +26,48 @@ header {
   background: var(--color-panel);
   border-bottom: 1px solid var(--color-border);
   padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 header h1 {
   margin: 0;
   font-size: 1.4rem;
+}
+
+#login-status {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+#login-status button {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.header-login-form {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.header-login-form input {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  font-size: 0.85rem;
+  width: 140px;
+}
+
+.header-login-form button {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
 }
 
 .app-layout {
@@ -258,8 +295,32 @@ button.secondary {
   background: var(--color-loaned);
 }
 
+button.ghost {
+  background: transparent;
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+}
+
+button:disabled {
+  background: var(--color-border);
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
 button:hover {
   filter: brightness(1.08);
+}
+
+.proxy-label {
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 0.4rem !important;
+  padding-bottom: 0.6rem;
+}
+
+.proxy-label input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 .message {
@@ -293,34 +354,31 @@ button:hover {
   border-bottom: none;
 }
 
-.user-list {
-  list-style: none;
-  margin: 0.9rem 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.user-list li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
+.user-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.9rem;
   font-size: 0.9rem;
 }
 
-.user-list li button {
+.user-table th,
+.user-table td {
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  padding: 0.5rem 0.4rem;
+}
+
+.user-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.user-table td button {
   padding: 0.3rem 0.7rem;
   font-size: 0.8rem;
 }
 
 .user-list-empty {
   color: var(--color-muted);
-  border-style: dashed;
 }
 
 @media (max-width: 700px) {
