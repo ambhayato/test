@@ -71,7 +71,7 @@ function renderCardKeys(cardKeys) {
         </div>
         <div class="card-visual-bottom">
           <span class="card-visual-name">${escapeHtml(k.name)}</span>
-          <span class="card-visual-brand">ACCESS CARD</span>
+          <span class="card-visual-brand">SI SECURITY CARD</span>
         </div>
       </div>
       <div class="card-detail">
