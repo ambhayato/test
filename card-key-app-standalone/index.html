@@ -177,38 +177,85 @@ header h1 {
 .card {
   display: flex;
   flex-direction: column;
+  background: var(--color-panel);
   border: 1px solid var(--color-border);
-  border-radius: 8px;
-  padding: 0.9rem;
+  border-radius: 10px;
+  padding: 0.75rem;
 }
 
-.card.status-available {
-  background: var(--color-available-bg);
-  border-color: var(--color-available);
+.card-visual {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.6 / 1;
+  border-radius: 10px;
+  padding: 0.8rem;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.2), inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 }
 
-.card.status-loaned {
-  background: var(--color-loaned-bg);
-  border-color: var(--color-loaned);
+.card-visual::after {
+  content: '';
+  position: absolute;
+  top: -60%;
+  left: -20%;
+  width: 55%;
+  height: 220%;
+  background: rgba(255, 255, 255, 0.14);
+  transform: rotate(20deg);
+  pointer-events: none;
 }
 
-.card .card-name {
-  font-weight: 600;
+.status-available .card-visual {
+  background: linear-gradient(135deg, #22c55e 0%, #0f7a37 100%);
+}
+
+.status-loaned .card-visual {
+  background: linear-gradient(135deg, #f87171 0%, #a31d1d 100%);
+}
+
+.card-visual-top,
+.card-visual-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 1;
+}
+
+.card-visual-bottom {
+  align-items: flex-end;
+}
+
+.card-chip {
+  width: 30px;
+  height: 22px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #fde68a, #d97706);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.card-visual-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  background: rgba(255, 255, 255, 0.25);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+}
+
+.card-visual-name {
   font-size: 1.05rem;
-  margin-bottom: 0.35rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
-.card .card-status {
-  font-weight: 600;
-  min-height: 1.3rem;
-}
-
-.status-available .card-status {
-  color: var(--color-available);
-}
-
-.status-loaned .card-status {
-  color: var(--color-loaned);
+.card-visual-brand {
+  font-size: 0.6rem;
+  opacity: 0.8;
+  letter-spacing: 0.08em;
 }
 
 .card .card-detail {
@@ -216,6 +263,8 @@ header h1 {
   font-size: 0.85rem;
   color: var(--color-muted);
   line-height: 1.5;
+  white-space: nowrap;
+  font-family: "Yu Gothic", Meiryo, "Hiragino Kaku Gothic ProN", sans-serif;
 }
 
 .card .card-detail div {
@@ -728,13 +777,21 @@ function renderDashboard() {
     const div = document.createElement('div');
     div.className = `card ${isAvailable ? 'status-available' : 'status-loaned'}`;
 
-    const line1 = k.currentLoan ? `利用者: ${escapeHtml(k.currentLoan.user)}` : '';
-    const line2 = k.currentLoan ? `利用日: ${k.currentLoan.useDate}` : '';
+    const line1 = k.currentLoan ? `利用者　　: ${escapeHtml(k.currentLoan.user)}` : '';
+    const line2 = k.currentLoan ? `利用日　　: ${k.currentLoan.useDate}` : '';
     const line3 = k.currentLoan ? `返却予定日: ${k.currentLoan.dueDate}` : '';
 
     div.innerHTML = `
-      <div class="card-name">${escapeHtml(k.name)}</div>
-      <div class="card-status">${isAvailable ? '' : k.status}</div>
+      <div class="card-visual">
+        <div class="card-visual-top">
+          <span class="card-chip"></span>
+          <span class="card-visual-badge">${isAvailable ? '在庫' : '貸出中'}</span>
+        </div>
+        <div class="card-visual-bottom">
+          <span class="card-visual-name">${escapeHtml(k.name)}</span>
+          <span class="card-visual-brand">ACCESS CARD</span>
+        </div>
+      </div>
       <div class="card-detail">
         <div>${line1 || '&nbsp;'}</div>
         <div>${line2 || '&nbsp;'}</div>

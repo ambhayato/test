@@ -59,13 +59,21 @@ function renderCardKeys(cardKeys) {
     const div = document.createElement('div');
     div.className = `card ${isAvailable ? 'status-available' : 'status-loaned'}`;
 
-    const line1 = k.currentLoan ? `利用者: ${escapeHtml(k.currentLoan.user)}` : '';
-    const line2 = k.currentLoan ? `利用日: ${k.currentLoan.useDate}` : '';
+    const line1 = k.currentLoan ? `利用者　　: ${escapeHtml(k.currentLoan.user)}` : '';
+    const line2 = k.currentLoan ? `利用日　　: ${k.currentLoan.useDate}` : '';
     const line3 = k.currentLoan ? `返却予定日: ${k.currentLoan.dueDate}` : '';
 
     div.innerHTML = `
-      <div class="card-name">${escapeHtml(k.name)}</div>
-      <div class="card-status">${isAvailable ? '' : k.status}</div>
+      <div class="card-visual">
+        <div class="card-visual-top">
+          <span class="card-chip"></span>
+          <span class="card-visual-badge">${isAvailable ? '在庫' : '貸出中'}</span>
+        </div>
+        <div class="card-visual-bottom">
+          <span class="card-visual-name">${escapeHtml(k.name)}</span>
+          <span class="card-visual-brand">ACCESS CARD</span>
+        </div>
+      </div>
       <div class="card-detail">
         <div>${line1 || '&nbsp;'}</div>
         <div>${line2 || '&nbsp;'}</div>
