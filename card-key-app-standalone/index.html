@@ -772,6 +772,10 @@ function currentLoanFor(cardKeyId) {
   return state.loans.find((l) => l.cardKeyId === cardKeyId && !l.returnDate) || null;
 }
 
+function currentLoanForUser(user) {
+  return state.loans.find((l) => !l.returnDate && l.user === user) || null;
+}
+
 function cardKeyWithStatus(cardKey) {
   const loan = currentLoanFor(cardKey.id);
   return {
@@ -969,6 +973,14 @@ loanForm.addEventListener('submit', async (e) => {
 
   if (currentLoanFor(cardKeyId)) {
     loanMessage.textContent = 'このカードキーは他の人によって既に貸出登録されています';
+    loanMessage.classList.add('error');
+    renderAll();
+    return;
+  }
+
+  const existingLoan = currentLoanForUser(user);
+  if (existingLoan) {
+    loanMessage.textContent = `${user}さんは既に${cardKeyName(existingLoan.cardKeyId)}を借りています`;
     loanMessage.classList.add('error');
     renderAll();
     return;

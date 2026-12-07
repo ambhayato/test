@@ -17,6 +17,10 @@ function currentLoanFor(data, cardKeyId) {
   return data.loans.find((l) => l.cardKeyId === cardKeyId && !l.returnDate) || null;
 }
 
+function currentLoanForUser(data, user) {
+  return data.loans.find((l) => !l.returnDate && l.user === user) || null;
+}
+
 function cardKeyWithStatus(data, cardKey) {
   const loan = currentLoanFor(data, cardKey.id);
   return {
@@ -68,10 +72,18 @@ app.post('/api/card-keys/:id/loans', (req, res) => {
     return res.status(409).json({ error: 'このカードキーは現在貸出中です' });
   }
 
+  const trimmedUser = String(user).trim();
+  const existingLoan = currentLoanForUser(data, trimmedUser);
+  if (existingLoan) {
+    return res.status(409).json({
+      error: `${trimmedUser}さんは既に${cardKeyName(existingLoan.cardKeyId)}を借りています`,
+    });
+  }
+
   const loan = {
     id: data.nextLoanId++,
     cardKeyId: id,
-    user: String(user).trim(),
+    user: trimmedUser,
     useDate,
     dueDate,
     returnDate: null,
