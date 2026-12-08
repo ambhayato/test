@@ -359,6 +359,12 @@ button:hover {
   border-bottom: none;
 }
 
+.user-io-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
 .user-table {
   width: 100%;
   border-collapse: collapse;

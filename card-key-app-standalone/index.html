@@ -412,6 +412,12 @@ button:hover {
   border-bottom: none;
 }
 
+.user-io-actions {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 0.9rem;
+}
+
 .user-table {
   width: 100%;
   border-collapse: collapse;
@@ -488,6 +494,12 @@ button:hover {
 
     <section id="view-users" class="view panel">
       <h2>利用者マスタ管理</h2>
+      <div class="user-io-actions">
+        <button id="export-users-btn" type="button" class="ghost">Excel出力</button>
+        <button id="import-users-btn" type="button" class="ghost">Excelから取込</button>
+        <input id="import-users-file" type="file" accept=".xlsx,.xls" style="display: none;" />
+      </div>
+      <p id="import-message" class="message"></p>
       <form id="user-form" class="inline-form">
         <label>
           社員コード
@@ -570,6 +582,7 @@ button:hover {
   </main>
 </div>
 
+<script src="vendor/xlsx.full.min.js"></script>
 <script>
 const CIRCLED_DIGITS = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
 function cardKeyName(id) {
@@ -845,7 +858,12 @@ const userDepartmentInput = document.getElementById('user-department-input');
 const userMessage = document.getElementById('user-message');
 const userListEl = document.getElementById('user-list');
 const loginStatusEl = document.getElementById('login-status');
+const exportUsersBtn = document.getElementById('export-users-btn');
+const importUsersBtn = document.getElementById('import-users-btn');
+const importUsersFile = document.getElementById('import-users-file');
+const importMessage = document.getElementById('import-message');
 
+const USER_EXPORT_HEADERS = ['社員コード', '氏名', '所属部門'];
 const LOGIN_STORAGE_KEY = 'cardKeyAppStandalone.loggedInCode';
 let currentUser = null;
 
@@ -1153,6 +1171,72 @@ async function deleteUser(code) {
   }
   renderAll();
 }
+
+function exportUsersToExcel() {
+  const rows = [USER_EXPORT_HEADERS, ...state.users.map((u) => [u.code, u.name, u.department])];
+  const worksheet = XLSX.utils.aoa_to_sheet(rows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, '利用者マスタ');
+  XLSX.writeFile(workbook, 'card-key-users.xlsx');
+}
+
+async function importUsersFromExcel(file) {
+  importMessage.textContent = '';
+  importMessage.className = 'message';
+
+  try {
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+    await reloadAndRender();
+
+    let added = 0;
+    let updated = 0;
+    const skipped = [];
+
+    rows.forEach((row, index) => {
+      const code = String(row['社員コード'] ?? '').trim();
+      const name = String(row['氏名'] ?? '').trim();
+      const department = String(row['所属部門'] ?? '').trim();
+
+      if (!code || !name || !department) {
+        skipped.push(index + 1);
+        return;
+      }
+
+      const existing = state.users.find((u) => u.code === code);
+      if (existing) {
+        existing.name = name;
+        existing.department = department;
+        updated++;
+      } else {
+        state.users.push({ code, name, department });
+        added++;
+      }
+    });
+
+    await writeFile();
+
+    let text = `取込完了: 追加${added}件 / 更新${updated}件`;
+    if (skipped.length > 0) text += ` / スキップ${skipped.length}件`;
+    importMessage.textContent = text;
+    importMessage.classList.add(skipped.length > 0 ? 'error' : 'success');
+    renderAll();
+  } catch (err) {
+    importMessage.textContent = '取込に失敗しました: ' + err.message;
+    importMessage.classList.add('error');
+  }
+}
+
+exportUsersBtn.addEventListener('click', exportUsersToExcel);
+importUsersBtn.addEventListener('click', () => importUsersFile.click());
+importUsersFile.addEventListener('change', () => {
+  const file = importUsersFile.files[0];
+  importUsersFile.value = '';
+  if (file) importUsersFromExcel(file);
+});
 
 loanForm.addEventListener('submit', async (e) => {
   e.preventDefault();

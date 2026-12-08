@@ -153,6 +153,42 @@ app.post('/api/users', (req, res) => {
   res.status(201).json(user);
 });
 
+app.post('/api/users/import', (req, res) => {
+  const { users } = req.body || {};
+  if (!Array.isArray(users)) {
+    return res.status(400).json({ error: '取込データの形式が正しくありません' });
+  }
+
+  const data = load();
+  let added = 0;
+  let updated = 0;
+  const skipped = [];
+
+  users.forEach((row, index) => {
+    const code = String((row && row.code) || '').trim();
+    const name = String((row && row.name) || '').trim();
+    const department = String((row && row.department) || '').trim();
+
+    if (!code || !name || !department) {
+      skipped.push({ row: index + 1, reason: '社員コード・氏名・所属部門のいずれかが空です' });
+      return;
+    }
+
+    const existing = data.users.find((u) => u.code === code);
+    if (existing) {
+      existing.name = name;
+      existing.department = department;
+      updated++;
+    } else {
+      data.users.push({ code, name, department });
+      added++;
+    }
+  });
+
+  save(data);
+  res.json({ added, updated, skipped });
+});
+
 app.delete('/api/users/:code', (req, res) => {
   const code = req.params.code;
   const data = load();

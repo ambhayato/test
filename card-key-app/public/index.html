@@ -30,6 +30,12 @@
 
     <section id="view-users" class="view panel">
       <h2>利用者マスタ管理</h2>
+      <div class="user-io-actions">
+        <button id="export-users-btn" type="button" class="ghost">Excel出力</button>
+        <button id="import-users-btn" type="button" class="ghost">Excelから取込</button>
+        <input id="import-users-file" type="file" accept=".xlsx,.xls" style="display: none;" />
+      </div>
+      <p id="import-message" class="message"></p>
       <form id="user-form" class="inline-form">
         <label>
           社員コード
@@ -112,6 +118,7 @@
   </main>
 </div>
 
+<script src="vendor/xlsx.full.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

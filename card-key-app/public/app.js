@@ -20,6 +20,12 @@ const userDepartmentInput = document.getElementById('user-department-input');
 const userMessage = document.getElementById('user-message');
 const userListEl = document.getElementById('user-list');
 const loginStatusEl = document.getElementById('login-status');
+const exportUsersBtn = document.getElementById('export-users-btn');
+const importUsersBtn = document.getElementById('import-users-btn');
+const importUsersFile = document.getElementById('import-users-file');
+const importMessage = document.getElementById('import-message');
+
+const USER_EXPORT_HEADERS = ['社員コード', '氏名', '所属部門'];
 
 const LOGIN_STORAGE_KEY = 'cardKeyApp.loggedInCode';
 let currentUser = null;
@@ -349,6 +355,56 @@ async function deleteUser(code) {
     alert(err.message);
   }
 }
+
+function exportUsersToExcel() {
+  const rows = [USER_EXPORT_HEADERS, ...allUsers.map((u) => [u.code, u.name, u.department])];
+  const worksheet = XLSX.utils.aoa_to_sheet(rows);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, '利用者マスタ');
+  XLSX.writeFile(workbook, 'card-key-users.xlsx');
+}
+
+async function importUsersFromExcel(file) {
+  importMessage.textContent = '';
+  importMessage.className = 'message';
+
+  try {
+    const buffer = await file.arrayBuffer();
+    const workbook = XLSX.read(buffer, { type: 'array' });
+    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+    const users = rows.map((row) => ({
+      code: String(row['社員コード'] ?? '').trim(),
+      name: String(row['氏名'] ?? '').trim(),
+      department: String(row['所属部門'] ?? '').trim(),
+    }));
+
+    const result = await api('/api/users/import', {
+      method: 'POST',
+      body: JSON.stringify({ users }),
+    });
+
+    let text = `取込完了: 追加${result.added}件 / 更新${result.updated}件`;
+    if (result.skipped.length > 0) {
+      text += ` / スキップ${result.skipped.length}件`;
+    }
+    importMessage.textContent = text;
+    importMessage.classList.add(result.skipped.length > 0 ? 'error' : 'success');
+    await loadUsers();
+  } catch (err) {
+    importMessage.textContent = '取込に失敗しました: ' + err.message;
+    importMessage.classList.add('error');
+  }
+}
+
+exportUsersBtn.addEventListener('click', exportUsersToExcel);
+importUsersBtn.addEventListener('click', () => importUsersFile.click());
+importUsersFile.addEventListener('change', () => {
+  const file = importUsersFile.files[0];
+  importUsersFile.value = '';
+  if (file) importUsersFromExcel(file);
+});
 
 async function refreshAll() {
   await loadUsers();
